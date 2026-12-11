@@ -1,0 +1,46 @@
+--- Craft Anything 0.6.1: a run started 2026-11-18 00:19:14 UTC ---
+00:19:14 stage Getting the builder ready…
+00:19:15 stage Building the first version…
+00:19:15 note  Reading the investigation so far…
+00:26:03 ERROR Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.
+00:26:03 ERROR A server busy with another tool's work may need longer. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+00:26:03 note  The builder's turn ended (0 tokens in, 0 out)
+00:26:03 stage The builder stopped (Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.). Picking up where it left off…
+00:26:59 start core brief writecore plan updatebuild checklist
+00:26:59 FAIL  core brief writecore plan updatebuild checklist: INVALID_JSON: the tool input wasn't valid JSON (it may have been cut off). Send the call again with complete input.
+00:28:11 start core brief write
+00:28:11 done  core brief write: {"brief":{"constraints":["Work on files in place in project workspace","Preserve existing design and database schemas"],"done_when":"Inventory remaining units c
+00:33:11 ERROR Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.
+00:33:11 ERROR A server busy with another tool's work may need longer. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+00:33:11 note  The builder's turn ended (145538 tokens in, 778 out)
+00:33:11 stage The builder stopped (Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.). Picking up where it left off…
+00:34:58 start core plan update
+00:34:59 done  core plan update: {"brief":{"constraints":["Work on files in place in project workspace","Preserve existing design and database schemas"],"done_when":"Inventory remaining units c
+00:35:01 ERROR Gemini (Google AI Studio): Gemini answered 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+00:35:01 ERROR The service is having trouble. Try again soon, or use another backend.
+00:35:01 note  The builder's turn ended (73488 tokens in, 284 out)
+00:35:01 stage The builder stopped (Gemini (Google AI Studio): Gemini answered 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later). Picking up where it left off…
+00:36:34 ERROR Gemini (Google AI Studio): Gemini answered 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+00:36:34 ERROR The service is having trouble. Try again soon, or use another backend.
+00:36:34 note  The builder's turn ended (0 tokens in, 0 out)
+00:36:34 ERROR Gemini (Google AI Studio): Gemini answered 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later. The service is having trouble. Try again soon, or use another backend.
+--- Craft Anything 0.6.1: a run started 2026-11-18 01:20:17 UTC ---
+01:20:17 stage Getting the builder ready…
+01:20:17 stage Carrying on with the build…
+01:20:17 note  Reading the investigation so far…
+01:25:17 ERROR Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.
+01:25:17 ERROR A server busy with another tool's work may need longer. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+01:25:18 note  The builder's turn ended (0 tokens in, 0 out)
+01:25:18 stage The builder stopped (Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.). Picking up where it left off…
+01:30:48 ERROR Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.
+01:30:48 ERROR A server busy with another tool's work may need longer. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+01:30:48 note  The builder's turn ended (0 tokens in, 0 out)
+01:30:48 stage The builder stopped (Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.). Picking up where it left off…
+01:36:49 ERROR Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.
+01:36:49 ERROR A server busy with another tool's work may need longer. To wait longer, set timeout_secs (in seconds) for this AI under [[ai.backends]] in config.toml; the wait is five minutes unless set.
+01:36:49 note  The builder's turn ended (0 tokens in, 0 out)
+01:36:49 stage The builder stopped (Gemini (Google AI Studio): Gemini took the request but didn't start answering in time.). Picking up where it left off…
+01:38:23 ERROR Gemini (Google AI Studio): Gemini answered 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+01:38:23 ERROR The service is having trouble. Try again soon, or use another backend.
+01:38:23 note  The builder's turn ended (0 tokens in, 0 out)
+01:38:23 ERROR Gemini (Google AI Studio): Gemini answered 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later. The service is having trouble. Try again soon, or use another backend.
