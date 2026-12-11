@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Donde la Vivi POS</title>
+  <link rel="stylesheet" href="assets/styles.css?v=20260923-3">
+  <script src="assets/vendor/jspdf.umd.min.js" defer></script>
+  <script src="assets/vendor/jspdf.plugin.autotable.min.js" defer></script>
+  <script src="assets/app.js?v=20260923-3" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <img src="assets/logo.png" alt="Donde la Vivi">
+        <div class="brand-copy">
+          <strong class="brand-name">Donde la Vivi <span id="dbIndicator" class="db-indicator offline" title="Base de datos sin conexion"></span></strong>
+          <span>Sabor y Calidad</span>
+        </div>
+        <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Ocultar barra lateral" aria-expanded="true"><span aria-hidden="true">›</span></button>
+      </div>
+      <div class="sidebar-content">
+        <nav class="nav">
+          <button class="nav-btn active" data-view="cashier">Caja</button>
+          <button class="nav-btn" data-view="kitchen">Cocina</button>
+          <button class="nav-btn" data-view="documents">Documentos</button>
+          <button class="nav-btn" data-view="settings">Ajustes</button>
+        </nav>
+        <div class="shift-card">
+          <span>Estado caja</span>
+          <strong id="shiftStatus">Cargando...</strong>
+          <small id="shiftMeta">-</small>
+          <button class="primary small" id="openShiftBtn">Iniciar ventas</button>
+          <button class="ghost small" id="addDailyExpenseBtn">Sumar gasto</button>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <section class="topbar">
+        <div>
+          <p id="todayLabel"></p>
+          <h1 id="viewTitle">Caja</h1>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="ready-notification-button" id="readyNotificationBtn" aria-label="Notificaciones de pedidos listos" aria-expanded="false">
+            <span class="ready-bell" aria-hidden="true">🔔</span>
+            <span class="ready-notification-badge" id="readyNotificationBadge">0</span>
+          </button>
+          <div class="ticket-preview">
+            <span>Siguiente ticket</span>
+            <strong id="nextTicket">--</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="ready-notifications-panel hidden-field" id="readyNotificationsPanel" aria-label="Pedidos listos para entrega">
+        <header>
+          <div>
+            <span>Notificaciones de Cocina</span>
+            <h2>Pedidos listos para entrega</h2>
+          </div>
+          <button type="button" class="icon-btn" id="closeReadyNotificationsBtn" aria-label="Cerrar notificaciones">x</button>
+        </header>
+        <div id="readyNotificationsList" class="ready-notifications-list"></div>
+      </section>
+
+      <section class="view active" id="cashierView">
+        <div class="cashier-grid">
+          <section class="panel catalog-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Productos</h2>
+                <p>Precios cargados desde el CSV.</p>
+              </div>
+              <input id="productSearch" type="search" placeholder="Buscar producto" autocomplete="off">
+            </div>
+            <div class="catalog-layout">
+              <div class="category-tabs" id="categoryTabs"></div>
+              <div class="product-grid" id="productGrid"></div>
+            </div>
+          </section>
+
+          <dialog id="cartDialog" class="modal cart-modal">
+            <form method="dialog" novalidate>
+              <header>
+                <div><span>Pedido actual</span><h2>Carrito</h2></div>
+                <button class="icon-btn" value="cancel" aria-label="Cerrar carrito" formnovalidate>x</button>
+              </header>
+              <div class="modal-body">
+          <section class="cart-panel">
+            <div class="panel-head compact">
+              <div>
+                <h2>Carrito</h2>
+                <p id="cartCount">Sin productos</p>
+              </div>
+              <strong id="cartTotal">$0</strong>
+            </div>
+            <label class="field">
+              <span>Nombre cliente</span>
+              <input id="customerName" type="text" placeholder="Nombre para cocina">
+            </label>
+            <label class="field">
+              <span>Origen pedido</span>
+              <select id="orderSource">
+                <option value="Presencial">Presencial</option>
+                <option value="Llamada telefonica">Llamada telefonica</option>
+                <option value="Instagram">Instagram</option>
+                <option value="Messenger">Messenger</option>
+                <option value="WhatsApp">WhatsApp</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Forma de entrega</span>
+              <select id="fulfillmentType">
+                <option value="Para llevar">Para llevar</option>
+                <option value="Para servir">Para servir</option>
+              </select>
+            </label>
+            <label class="field hidden-field" id="callbackPhoneField">
+              <span>Numero para llamar de vuelta</span>
+              <input id="callbackPhone" type="tel" placeholder="+56 9 ...">
+            </label>
+            <label class="switch-field" id="phoneToggleField">
+              <input id="phoneToggle" type="checkbox">
+              <span>Agregar numero de telefono</span>
+            </label>
+            <label class="switch-field scheduled-order-toggle">
+              <input id="scheduledOrderToggle" type="checkbox">
+              <span>Pedido para una hora especifica</span>
+            </label>
+            <div id="scheduledOrderFields" class="scheduled-order-fields hidden-field">
+              <label class="field">
+                <span>Hora para entregar</span>
+                <input id="scheduledOrderTime" type="time" step="300">
+              </label>
+            </div>
+            <label class="switch-field">
+              <input id="deliveryToggle" type="checkbox">
+              <span>Pedido con delivery</span>
+            </label>
+            <div id="deliveryFields" class="delivery-fields hidden-field">
+              <label class="field">
+                <span>Direccion delivery</span>
+                <input id="deliveryAddress" type="text" placeholder="Direccion del pedido">
+              </label>
+              <label class="field">
+                <span>Monto delivery</span>
+                <input id="deliveryFee" type="number" min="0" step="100" value="0">
+              </label>
+            </div>
+            <label class="field">
+              <span>Comentario para cocina (opcional)</span>
+              <textarea id="orderNotes" maxlength="500" placeholder="Ej: llamar al llegar, preparar sin sal, separar pedido..."></textarea>
+            </label>
+            <div class="edit-order-bar" id="editOrderBar">
+              <strong id="editOrderTitle">Editando pedido</strong>
+              <label class="edit-payment-field">
+                <span>Medio de pago</span>
+                <select id="editPaymentMethod">
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Transferencia">Transferencia</option>
+                  <option value="Debito">Debito</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </label>
+              <button class="primary small" id="saveOrderChangesBtn">Guardar cambios</button>
+              <button class="ghost small" id="cancelOrderEditBtn">Deshacer cambios</button>
+              <button class="danger small" id="deleteEditedOrderBtn">Eliminar pedido</button>
+            </div>
+            <div class="cart-list" id="cartList"></div>
+            <div class="manual-charges">
+              <div class="manual-charges-head">
+                <div>
+                  <span>Ventas adicionales</span>
+                  <strong id="manualChargesTotal">$0</strong>
+                </div>
+                <button type="button" class="ghost small" id="addManualChargeBtn">Agregar cobro</button>
+              </div>
+              <div id="manualChargesList"></div>
+            </div>
+            <div class="cart-discount">
+              <div>
+                <span>Descuento venta</span>
+                <strong id="cartDiscountLabel">$0</strong>
+              </div>
+              <button type="button" class="ghost small" id="addSaleDiscountBtn">Agregar descuento</button>
+            </div>
+            <div class="cart-actions">
+              <button class="ghost" id="clearCartBtn">Borrar carrito</button>
+              <button class="primary" id="payBtn">Seguir con pago</button>
+            </div>
+          </section>
+              </div>
+            </form>
+          </dialog>
+        </div>
+      </section>
+
+      <section class="view" id="kitchenView">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Pizarra de pedidos</h2>
+              <p>Pedidos visibles hasta que se entreguen o se cierre caja.</p>
+            </div>
+            <div class="kitchen-toolbar">
+              <div class="font-size-control" aria-label="Tamaño de letra de Cocina">
+                <button type="button" class="ghost small" id="kitchenFontDecrease" aria-label="Achicar letra">A−</button>
+                <span id="kitchenFontLabel">100%</span>
+                <button type="button" class="ghost small" id="kitchenFontIncrease" aria-label="Agrandar letra">A+</button>
+              </div>
+              <button class="ghost" id="refreshOrdersBtn">Actualizar</button>
+            </div>
+          </div>
+          <div class="board" id="ordersBoard"></div>
+          <details class="notified-orders-archive" id="notifiedOrdersArchive">
+            <summary>
+              <span>Notificados para entrega</span>
+              <strong id="notifiedOrdersCount">0</strong>
+            </summary>
+            <div class="board notified-orders-board" id="notifiedOrdersBoard"></div>
+          </details>
+        </section>
+      </section>
+
+      <section class="view" id="documentsView">
+        <div class="docs-grid">
+          <section class="panel metrics-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Resumen diario</h2>
+                <p>Ventas, formas de pago y unidades por categoria.</p>
+              </div>
+              <div class="row-actions flex-align-center" style="display: flex; gap: 8px; align-items: center;">
+                <label class="field" style="margin-bottom: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px;">
+                  <span style="white-space: nowrap;">Fecha:</span>
+                  <input type="date" id="documentFilterDate" style="width: 150px; min-height: 32px; padding: 4px 8px;">
+                </label>
+                <button class="danger" id="closeShiftBtn">Cerrar turno</button>
+              </div>
+            </div>
+            <div class="kpi-grid" id="kpiGrid"></div>
+            <div class="payment-breakdown" id="paymentBreakdown"></div>
+          </section>
+          <section class="panel expenses-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Gastos del dia</h2>
+                <p>Descuentos manuales hechos desde caja.</p>
+              </div>
+              <strong id="dailyExpensesTotal">$0</strong>
+            </div>
+            <div id="dailyExpensesList" class="editor-list"></div>
+          </section>
+          <section class="panel document-orders-panel">
+            <div class="panel-head compact">
+              <div>
+                <h2>Pedidos del dia</h2>
+                <p>Detalle completo de cada pedido, sin desplazamiento horizontal.</p>
+              </div>
+            </div>
+            <div id="salesRows" class="document-orders"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="settingsView">
+        <div class="settings-grid">
+          <section class="panel connection-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Conexion base de datos</h2>
+                <p>Para APK usa la URL del servidor donde este esta carpeta APP.</p>
+              </div>
+              <button class="ghost small" id="testConnectionBtn">Probar</button>
+            </div>
+            <div class="connection-grid">
+              <label class="field full-field">
+                <span>URL backend</span>
+                <input id="apiBaseUrl" type="url" placeholder="Ej: https://midominio.cl/APP">
+              </label>
+              <label class="field">
+                <span>Host MySQL</span>
+                <input id="dbHost" type="text" placeholder="127.0.0.1">
+              </label>
+              <label class="field">
+                <span>Base de datos</span>
+                <input id="dbName" type="text" placeholder="donde_la_vivi_pos">
+              </label>
+              <label class="field">
+                <span>Usuario</span>
+                <input id="dbUser" type="text" placeholder="Caja">
+              </label>
+              <label class="field">
+                <span>Clave</span>
+                <input id="dbPassword" type="password" placeholder="0626">
+              </label>
+              <label class="field">
+                <span>Charset</span>
+                <input id="dbCharset" type="text" placeholder="utf8mb4">
+              </label>
+            </div>
+            <div class="connection-actions">
+              <small id="connectionStatus">Sin probar.</small>
+              <button class="primary small" id="saveConnectionBtn">Guardar conexion</button>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Categorias y subcategorias</h2>
+                <p>Organiza las secciones que aparecen en Caja.</p>
+              </div>
+              <div class="row-actions">
+                <button class="ghost small" id="addMainCategoryBtn">Nueva categoria</button>
+                <button class="ghost small" id="addSubcategoryFolderBtn">Nuevo grupo interno</button>
+                <button class="primary small" id="addSubcategoryBtn">Nueva subcategoria</button>
+              </div>
+            </div>
+            <div id="categoryEditor" class="editor-list"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Gastos y empleados</h2>
+                <p>Se usan en el cierre de caja.</p>
+              </div>
+              <button class="primary small" id="addDeductionBtn">Agregar</button>
+            </div>
+            <div id="deductionsList" class="editor-list"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Preferencias e informes</h2>
+                <p>Tema visual, ahorro y recuento histórico.</p>
+              </div>
+            </div>
+            <label class="field">
+              <span>Tema de la pagina</span>
+              <select id="themeMode">
+                <option value="system">Automatico (sistema)</option>
+                <option value="dark">Oscuro</option>
+                <option value="light">Claro</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Porcentaje destinado a ahorro</span>
+              <input id="savingPercentInput" type="number" min="0" max="100" step="1" inputmode="decimal">
+            </label>
+            <div class="settings-stat">
+              <span>Tickets desde el 3 de julio de 2026</span>
+              <strong id="totalTicketsSetting">--</strong>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Productos</h2>
+                <p>Edita precios, nombres e ingredientes base.</p>
+              </div>
+              <button class="primary small" id="addProductBtn">Nuevo producto</button>
+            </div>
+            <div id="productEditor" class="editor-list tall"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Agregados</h2>
+                <p>Cada agregado suma al precio del producto.</p>
+              </div>
+              <button class="primary small" id="addAddonBtn">Agregar</button>
+            </div>
+            <div id="addonsEditor" class="editor-list"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Carnes disponibles</h2>
+                <p>Opciones mostradas al elegir carne o carne extra.</p>
+              </div>
+              <button class="primary small" id="addMeatBtn">Agregar</button>
+            </div>
+            <div id="meatsEditor" class="editor-list"></div>
+          </section>
+          <section class="panel connection-panel">
+            <div class="connection-actions">
+              <small>Guarda todos los cambios de productos, categorias, promociones, gastos y agregados.</small>
+              <button class="primary" id="saveAllSettingsBtn">Guardar ajustes completos</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <button type="button" class="floating-cart" id="floatingCartBtn" aria-label="Abrir carrito">
+    <span class="cart-icon" aria-hidden="true">🛒</span>
+    <span class="cart-badge" id="floatingCartCount">0</span>
+    <strong id="floatingCartTotal">$0</strong>
+  </button>
+
+  <dialog id="customizeDialog" class="modal">
+    <form method="dialog" novalidate>
+      <header>
+        <div>
+          <span id="customizeCategory"></span>
+          <h2 id="customizeTitle">Personalizar</h2>
+        </div>
+        <button class="icon-btn" value="cancel" aria-label="Cerrar" formnovalidate>x</button>
+      </header>
+      <div class="modal-body">
+        <div class="two-fields">
+          <label class="field">
+            <span>Cantidad</span>
+            <input id="customQty" type="number" min="1" value="1">
+          </label>
+          <label class="field">
+            <span>Precio base</span>
+            <input id="customPrice" type="text" disabled>
+          </label>
+        </div>
+        <button type="button" class="ghost apply-house-mayo" id="applyHouseMayoBtn">Aplicar Mayo de Casa a todos</button>
+        <div id="unitCustomizations" class="unit-list"></div>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="addCustomToCartBtn" value="default">Agregar al carrito</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="paymentDialog" class="modal small-modal">
+    <form method="dialog">
+      <header>
+        <div>
+          <span>Pago</span>
+          <h2>Finalizar pedido</h2>
+        </div>
+      </header>
+      <div class="modal-body">
+        <div class="payment-options" id="paymentOptions">
+          <label><input type="radio" name="payment" value="Efectivo" checked> Efectivo</label>
+          <label><input type="radio" name="payment" value="Transferencia"> Transferencia</label>
+          <label><input type="radio" name="payment" value="Debito"> Debito</label>
+          <label><input type="radio" name="payment" value="Otro"> Otro</label>
+        </div>
+        <div class="payment-total">
+          <span>Total</span>
+          <strong id="paymentTotal">$0</strong>
+        </div>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel">Volver</button>
+        <button class="primary" id="confirmPaymentBtn" value="default">Registrar pedido</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="saleDiscountDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header>
+        <div>
+          <span>Descuento de venta</span>
+          <h2>Aplicar porcentaje al subtotal</h2>
+        </div>
+      </header>
+      <div class="modal-body">
+        <p id="saleDiscountHelp">Ingresa el porcentaje que se descontara del subtotal.</p>
+        <label class="field">
+          <span>Porcentaje de descuento</span>
+          <input id="saleDiscountPercentInput" type="number" min="0" max="100" step="1" inputmode="numeric" value="0">
+        </label>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="applySaleDiscountBtn" value="default">Aplicar descuento</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="manualChargeDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header>
+        <div>
+          <span>Venta adicional</span>
+          <h2 id="manualChargeTitle">Agregar cobro al pedido</h2>
+        </div>
+      </header>
+      <div class="modal-body">
+        <p>Este monto se suma al subtotal antes de aplicar el descuento.</p>
+        <label class="field">
+          <span>Nombre o detalle</span>
+          <input id="manualChargeName" type="text" maxlength="160" placeholder="Ej: Producto de paso">
+        </label>
+        <label class="field">
+          <span>Precio</span>
+          <input id="manualChargeAmount" type="number" min="10" step="10" value="0">
+        </label>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveManualChargeBtn" value="default">Guardar cobro</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="orderDialog" class="modal">
+    <form method="dialog">
+      <header>
+        <div>
+          <span id="orderTicketLabel"></span>
+          <h2 id="orderCustomerLabel">Pedido</h2>
+        </div>
+        <button class="icon-btn" value="cancel" aria-label="Cerrar">x</button>
+      </header>
+      <div class="modal-body" id="orderDetail"></div>
+      <footer class="split-footer">
+        <button class="danger" id="deleteOrderBtn" value="default">Borrar entregado</button>
+        <div class="inline-actions">
+          <button class="primary" id="notifyReadyBtn" value="default">Avisar a Caja</button>
+          <button class="ghost" id="printOrderBtn" value="default">Imprimir boleta</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="receiptDialog" class="modal receipt-modal">
+    <form method="dialog">
+      <header>
+        <div>
+          <span>Boleta</span>
+          <h2 id="receiptTitle">Pedido</h2>
+        </div>
+        <button class="icon-btn no-print" value="cancel" aria-label="Cerrar">x</button>
+      </header>
+      <div class="modal-body">
+        <div id="receiptPreview" class="receipt-paper"></div>
+      </div>
+      <footer class="no-print">
+        <button class="ghost" value="cancel">Cerrar</button>
+        <button class="ghost" id="copyReceiptBtn" value="default">Copiar boleta</button>
+        <button class="primary" id="confirmPrintReceiptBtn" value="default">Imprimir</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog" class="modal small-modal">
+    <form method="dialog">
+      <header><h2 id="confirmTitle">Confirmar</h2></header>
+      <p id="confirmText"></p>
+      <footer>
+        <button class="ghost" value="cancel">Cancelar</button>
+        <button class="danger" id="confirmAcceptBtn" value="default">Confirmar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="authEditDialog" class="modal small-modal">
+    <form method="dialog">
+      <header><h2>Autorizar modificacion</h2></header>
+      <label class="field">
+        <span>SSID</span>
+        <input id="editAuthUser" type="text" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Contrasena</span>
+        <input id="editAuthPass" type="password">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel">Cancelar</button>
+        <button class="primary" id="confirmEditAuthBtn" value="default">Autorizar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="openShiftDialog" class="modal small-modal">
+    <form method="dialog">
+      <header><h2>Iniciar ventas</h2></header>
+      <label class="field">
+        <span>Monto de apertura</span>
+        <input id="openingCashInput" type="number" min="0" step="100" placeholder="Ej: 50000">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel">Cancelar</button>
+        <button class="primary" id="confirmOpenShiftBtn" value="default">Abrir caja</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="dailyExpenseDialog" class="modal small-modal">
+    <form method="dialog">
+      <header><h2>Sumar gasto del dia</h2></header>
+      <label class="field">
+        <span>Detalle</span>
+        <input id="dailyExpenseDescription" type="text" placeholder="Ej: Compra de bebida">
+      </label>
+      <label class="field">
+        <span>Monto</span>
+        <input id="dailyExpenseAmount" type="number" min="0" step="100" placeholder="Ej: 5000">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel">Cancelar</button>
+        <button class="primary" id="confirmDailyExpenseBtn" value="default">Registrar gasto</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="closeShiftDialog" class="modal">
+    <form method="dialog">
+      <header>
+        <div>
+          <span>Cierre de turno</span>
+          <h2>Calculo del dia</h2>
+        </div>
+      </header>
+      <div class="modal-body" id="closeShiftSummary"></div>
+      <label class="field">
+        <span>Dejar saldo para abrir caja manana</span>
+        <input id="tomorrowCashInput" type="number" min="0" step="100" value="0">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel">Cancelar</button>
+        <button class="danger" id="confirmCloseShiftBtn" value="default">Cerrar y exportar PDF</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="deductionEditorDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header><h2 id="deductionEditorTitle">Gasto fijo</h2></header>
+      <label class="field">
+        <span>Nombre</span>
+        <input id="deductionEditorName" type="text">
+      </label>
+      <label class="field">
+        <span>Monto</span>
+        <input id="deductionEditorAmount" type="number" min="0" step="100">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveDeductionEditorBtn" value="default">Guardar en lista</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="addonEditorDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header><h2 id="addonEditorTitle">Agregado</h2></header>
+      <label class="field">
+        <span>Nombre</span>
+        <input id="addonEditorName" type="text">
+      </label>
+      <label class="field">
+        <span>Precio</span>
+        <input id="addonEditorPrice" type="number" min="0" step="100">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveAddonEditorBtn" value="default">Guardar en lista</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="meatEditorDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header><h2 id="meatEditorTitle">Carne disponible</h2></header>
+      <label class="field">
+        <span>Nombre</span>
+        <input id="meatEditorName" type="text" placeholder="Ej: Cerdo">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveMeatEditorBtn" value="default">Guardar en lista</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="productEditorDialog" class="modal">
+    <form method="dialog" novalidate>
+      <header>
+        <div>
+          <span>Producto</span>
+          <h2 id="productEditorTitle">Editar producto</h2>
+        </div>
+      </header>
+      <div class="modal-body">
+        <div class="two-fields">
+          <label class="field">
+            <span>Categoria</span>
+            <select id="productEditorCategory"></select>
+          </label>
+          <label class="field">
+            <span>Precio venta</span>
+            <input id="productEditorPrice" type="number" min="0" step="100">
+          </label>
+        </div>
+        <label class="field">
+          <span>Nombre</span>
+          <input id="productEditorName" type="text">
+        </label>
+        <label class="field">
+          <span>Descripcion / ingredientes base separados por coma</span>
+          <textarea id="productEditorDescription" placeholder="Vienesa, Tomate, Chucrut"></textarea>
+        </label>
+        <div class="settings-product-options" style="margin-top: 12px; margin-bottom: 12px;">
+          <div class="two-fields">
+            <label class="switch-field">
+              <input id="productEditorRequiresMayo" type="checkbox">
+              <span>Lleva Mayonesa</span>
+            </label>
+            <label class="switch-field">
+              <input id="productEditorAllowsAddons" type="checkbox">
+              <span>Aplica Agregados Extra</span>
+            </label>
+          </div>
+          <div class="two-fields">
+            <label class="switch-field">
+              <input id="productEditorAllowsMeatAddon" type="checkbox">
+              <span>Aplica Agregado de Carne</span>
+            </label>
+            <label class="field">
+              <span>Agregados base incluidos</span>
+              <input id="productEditorFreeAddonsCount" type="number" min="0" value="0">
+            </label>
+          </div>
+          <div class="two-fields addon-prices-fields hidden-field" id="addonPricesFields" style="margin-top: 8px;">
+            <label class="field">
+              <span>Precio personalizado agregados comunes</span>
+              <input id="productEditorCustomAddonPrice" type="number" min="0" placeholder="Ej: 1000">
+            </label>
+            <label class="field">
+              <span>Precio personalizado agregado carne</span>
+              <input id="productEditorCustomMeatPrice" type="number" min="0" placeholder="Ej: 1500">
+            </label>
+          </div>
+        </div>
+        <div id="promoBuilder" class="promo-builder hidden-field">
+          <div class="panel-head compact">
+            <div>
+              <h2>Productos de la promocion</h2>
+              <p>Selecciona productos y cantidades. La personalizacion se pedira al vender.</p>
+            </div>
+            <strong id="promoNormalTotal">$0</strong>
+          </div>
+          <label class="field promo-search-field">
+            <span>Buscar producto para agregar</span>
+            <input id="promoProductSearch" type="search" placeholder="Ej: Italiano, papa, Coca-Cola..." autocomplete="off">
+          </label>
+          <div id="promoSelectedSummary" class="promo-selected-summary"></div>
+          <div id="promoProductPicker" class="promo-product-picker"></div>
+        </div>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveProductEditorBtn" value="default">Guardar en lista</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="moveCategoryDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header>
+        <div>
+          <span>Subcategoria</span>
+          <h2 id="moveCategoryTitle">Mover subcategoria</h2>
+        </div>
+      </header>
+      <div class="modal-body">
+        <p id="moveCategoryText"></p>
+        <label class="field">
+          <span>Destino</span>
+          <select id="moveCategoryTarget"></select>
+        </label>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveMoveCategoryBtn" value="default">Mover subcategoria</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="mainCategoryEditorDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header><h2 id="mainCategoryEditorTitle">Nueva categoria</h2></header>
+      <label class="field">
+        <span>Nombre de la categoria principal</span>
+        <input id="mainCategoryEditorName" type="text" placeholder="Ej: Bebidas">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveMainCategoryBtn" value="default">Guardar en lista</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="subcategoryEditorDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header><h2 id="subcategoryEditorTitle">Nueva subcategoria</h2></header>
+      <label class="field">
+        <span>Categoria principal</span>
+        <select id="subcategoryParent"></select>
+      </label>
+      <label class="field">
+        <span>Nombre de la subcategoria</span>
+        <input id="subcategoryName" type="text" placeholder="Ej: Bebidas frias">
+      </label>
+      <label class="field">
+        <span>Descripcion</span>
+        <input id="subcategoryDescription" type="text" placeholder="Opcional">
+      </label>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveSubcategoryBtn" value="default">Guardar en lista</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="subcategoryFolderDialog" class="modal small-modal">
+    <form method="dialog" novalidate>
+      <header><h2 id="subcategoryFolderTitle">Nuevo grupo interno</h2></header>
+      <div class="modal-body">
+        <label class="field">
+          <span>Categoria principal</span>
+          <select id="subcategoryFolderParent"></select>
+        </label>
+        <label class="field">
+          <span>Nombre que aparecera en Caja</span>
+          <input id="subcategoryFolderName" type="text" placeholder="Ej: Completos Carne Vacuno">
+        </label>
+        <p>Luego puedes mover subcategorias existentes dentro de este grupo. Sus productos no se modifican.</p>
+      </div>
+      <footer>
+        <button class="ghost" value="cancel" formnovalidate>Cancelar</button>
+        <button class="primary" id="saveSubcategoryFolderBtn" value="default">Guardar grupo</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

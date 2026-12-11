@@ -1,0 +1,21 @@
+DONDE LA VIVI - SERVIDOR NUEVO
+
+1. Abre la carpeta APP.
+2. Ejecuta INSTALAR_BD_XAMPP.bat.
+3. Acepta los permisos de administrador.
+4. Si XAMPP no existe, el instalador incluido se abrira automaticamente.
+5. Instala XAMPP en C:\xampp.
+6. Al terminar, abre http://127.0.0.1/donde-la-vivi/
+
+El instalador:
+- Copia la pagina completa a Apache.
+- Crea la base de datos y el usuario Caja.
+- Carga el catalogo y los datos actuales sin duplicarlos.
+- Instala Apache y MySQL como servicios de Windows.
+- Configura recuperacion automatica y escritura segura.
+- Habilita Apache en el firewall privado.
+
+IMPORTANTE:
+- No cierres mysqld.exe desde el Administrador de tareas.
+- Usa DETENER_SERVIDOR.bat si necesitas apagar el servidor manualmente.
+- Usa RESPALDAR_BD.bat para crear respaldos.
