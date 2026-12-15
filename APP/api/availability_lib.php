@@ -102,48 +102,70 @@ function av_model(array $catalog): array {
 function av_setup(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS ingredient_availability (ingredient_id VARCHAR(160) PRIMARY KEY, available TINYINT(1) NOT NULL DEFAULT 1, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_by VARCHAR(64) NOT NULL DEFAULT 'setup') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ingredient_availability_audit (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ingredient_id VARCHAR(160) NOT NULL, available TINYINT(1) NOT NULL, actor VARCHAR(64) NOT NULL, changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ingredient_stock (ingredient_id VARCHAR(160) PRIMARY KEY, controlled TINYINT(1) NOT NULL DEFAULT 0, quantity INT NOT NULL DEFAULT 0, low_threshold INT NOT NULL DEFAULT 0, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_by VARCHAR(64) NOT NULL DEFAULT 'setup') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ingredient_stock_audit (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ingredient_id VARCHAR(160) NOT NULL, change_amount INT NOT NULL, quantity_after INT NOT NULL, reason VARCHAR(80) NOT NULL, actor VARCHAR(64) NOT NULL, changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_stock_audit_ingredient (ingredient_id), INDEX idx_stock_audit_changed (changed_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 function av_snapshot(PDO $pdo, bool $lock=false): array {
     $model=av_model(av_catalog($pdo));
-    // Missing flags mean available; new catalogue ingredients appear automatically.
-    $rows=$pdo->query('SELECT ingredient_id,available,updated_at,updated_by FROM ingredient_availability'.($lock?' FOR UPDATE':''))->fetchAll();
+    $suffix=$lock?' FOR UPDATE':'';
+    $availability=$pdo->query('SELECT ingredient_id,available,updated_at,updated_by FROM ingredient_availability'.$suffix)->fetchAll();
+    $stock=$pdo->query('SELECT ingredient_id,controlled,quantity,low_threshold,updated_at,updated_by FROM ingredient_stock'.$suffix)->fetchAll();
     $model['states']=[];
-    foreach ($rows as $r) $model['states'][$r['ingredient_id']]=['available'=>(bool)$r['available'],'updatedAt'=>$r['updated_at'],'updatedBy'=>$r['updated_by']];
+    foreach ($availability as $r) $model['states'][$r['ingredient_id']]=['available'=>(bool)$r['available'],'controlled'=>!$r['available'],'quantity'=>$r['available']?null:0,'lowThreshold'=>0,'updatedAt'=>$r['updated_at'],'updatedBy'=>$r['updated_by']];
+    foreach ($stock as $r) {
+        $controlled=(bool)$r['controlled']; $quantity=(int)$r['quantity'];
+        $model['states'][$r['ingredient_id']]=['available'=>$controlled ? $quantity>0 : true,'controlled'=>$controlled,'quantity'=>$controlled?$quantity:null,'lowThreshold'=>(int)$r['low_threshold'],'low'=>$controlled && $quantity>0 && $quantity<=(int)$r['low_threshold'],'updatedAt'=>$r['updated_at'],'updatedBy'=>$r['updated_by']];
+    }
     return $model;
 }
-function av_violations(array $model, array $items): array {
-    $names=array_column($model['ingredients'],'name','id'); $bad=[];
-    $consume=function(array $ids, string $product) use (&$bad,$model,$names) {
-        foreach ($ids as $id) if (isset($model['states'][$id]) && !$model['states'][$id]['available']) $bad[$product.'|'.$id]=['product'=>$product,'ingredient'=>$names[$id]??$id,'id'=>$id];
-    };
-    $selection=function(string $raw, string $product) use ($model,$consume) { $consume($model['selections'][av_norm($raw)]??[],$product); };
+function av_requirements(array $model, array $items): array {
+    $needs=[]; $products=[];
+    $consume=function(array $ids, string $product, int $amount=1) use (&$needs,&$products) { foreach ($ids as $id) { if (!$id) continue; $needs[$id]=($needs[$id]??0)+max(1,$amount); $products[$id]=$products[$id]??$product; } };
+    $selection=function(string $raw, string $product, int $amount=1) use ($model,$consume) { $consume($model['selections'][av_norm($raw)]??[],$product,$amount); };
     foreach ($items as $item) {
         $key=($item['categoryId']??'').'/'.($item['productId']??'');
         if (!isset($model['recipes'][$key])) throw new InvalidArgumentException('El producto ya no está en el catálogo. Actualiza la página.');
-        $product=$item['productName']??$key; $defs=$model['recipes'][$key];
-        $units=$item['units']??[];
+        $product=$item['productName']??$key; $defs=$model['recipes'][$key]; $units=$item['units']??[];
         if (!$units) $units=[['components'=>[]]];
+        $qty=max(1,(int)($item['quantity']??count($units)));
+        if (count($units)<$qty) $qty=count($units);
         foreach ($units as $unit) foreach ($defs as $index=>$def) {
             $chosen=$unit['components'][$index]??[]; $removed=$chosen['removed']??[];
-            foreach ($def['entries'] as $entry) {
-                if ($entry['remove']!=='' && in_array($entry['remove'],$removed,true)) continue;
-                if ($entry['mayo'] && !empty($chosen['mayoChoice'])) continue;
-                $consume($entry['ids'],$product);
-            }
+            foreach ($def['entries'] as $entry) { if ($entry['remove']!=='' && in_array($entry['remove'],$removed,true)) continue; if ($entry['mayo'] && !empty($chosen['mayoChoice'])) continue; $consume($entry['ids'],$product); }
             if ($def['meat'] && !in_array('Carne',$removed,true)) $selection($chosen['meatChoice']??'',$product);
-            if ($def['mayo'] && !in_array('Mayonesa',$removed,true) && ($chosen['mayoChoice']??'')!=='Sin Mayo') {
-                $consume(['mayonesa'],$product); $selection($chosen['mayoChoice']??'',$product);
-            }
+            if ($def['mayo'] && !in_array('Mayonesa',$removed,true) && ($chosen['mayoChoice']??'')!=='Sin Mayo') { $consume(['mayonesa'],$product); $selection($chosen['mayoChoice']??'',$product); }
             $selection($chosen['extraMeatChoice']??'',$product);
             foreach ($chosen['baseAddOns']??[] as $a) $selection(is_array($a)?($a['name']??''):$a,$product);
-            foreach ($chosen['extraAddOns']??[] as $a) if (!is_array($a) || ($a['quantity']??1)>0) $selection(is_array($a)?($a['name']??''):$a,$product);
+            foreach ($chosen['extraAddOns']??[] as $a) { $a=is_array($a)?$a:['name'=>$a,'quantity'=>1]; $selection($a['name']??'',$product,max(1,(int)($a['quantity']??1))); }
         }
+        if ($qty>count($units)) foreach ($defs as $def) foreach ($def['entries'] as $entry) $consume($entry['ids'],$product,$qty-count($units));
     }
-    return array_values($bad);
+    return ['needs'=>$needs,'products'=>$products];
 }
-function av_guard(PDO $pdo, array $items): void {
-    $bad=av_violations(av_snapshot($pdo,true),$items);
-    if ($bad) throw new DomainException('Ingredientes agotados: '.implode('; ',array_map(fn($b)=>$b['product'].' → '.$b['ingredient'],$bad)).'. Quita o reemplaza esos ingredientes antes de registrar.');
+function av_violations(array $model, array $items): array {
+    $calc=av_requirements($model,$items); $names=array_column($model['ingredients'],'name','id'); $bad=[];
+    foreach ($calc['needs'] as $id=>$needed) {
+        $state=$model['states'][$id]??['controlled'=>false,'available'=>true,'quantity'=>null,'lowThreshold'=>0];
+        if (($state['controlled']??false) && (($state['quantity']??0)<$needed || ($state['available']??true)===false)) $bad[]=['product'=>$calc['products'][$id]??$id,'ingredient'=>$names[$id]??$id,'id'=>$id,'required'=>$needed,'available'=>(int)($state['quantity']??0)];
+    }
+    return $bad;
+}
+function av_reserve(PDO $pdo, array $items, string $actor='pedido'): void {
+    $model=av_snapshot($pdo,true); $calc=av_requirements($model,$items); $bad=av_violations($model,$items);
+    if ($bad) throw new DomainException('Stock insuficiente: '.implode('; ',array_map(fn($b)=>$b['product'].' → '.$b['ingredient'].' (necesita '.$b['required'].', quedan '.$b['available'].')',$bad)).'.');
+    $update=$pdo->prepare('UPDATE ingredient_stock SET quantity=quantity-?,updated_at=NOW(),updated_by=? WHERE ingredient_id=? AND controlled=1');
+    $audit=$pdo->prepare('INSERT INTO ingredient_stock_audit (ingredient_id,change_amount,quantity_after,reason,actor) SELECT ingredient_id,?,?,?,? FROM ingredient_stock WHERE ingredient_id=?');
+    foreach ($calc['needs'] as $id=>$needed) if (($model['states'][$id]['controlled']??false)) { $update->execute([$needed,$actor,$id]); $audit->execute([-$needed,$model['states'][$id]['quantity']-$needed,'sale',$actor,$id]); }
+}
+function av_release(PDO $pdo, array $items, string $actor='devolucion'): void {
+    $model=av_snapshot($pdo,true); $calc=av_requirements($model,$items); $update=$pdo->prepare('UPDATE ingredient_stock SET quantity=quantity+?,updated_at=NOW(),updated_by=? WHERE ingredient_id=? AND controlled=1'); $audit=$pdo->prepare('INSERT INTO ingredient_stock_audit (ingredient_id,change_amount,quantity_after,reason,actor) SELECT ingredient_id,?,?,?,? FROM ingredient_stock WHERE ingredient_id=?');
+    foreach ($calc['needs'] as $id=>$needed) if (($model['states'][$id]['controlled']??false)) { $update->execute([$needed,$actor,$id]); $audit->execute([$needed,$model['states'][$id]['quantity']+$needed,'release',$actor,$id]); }
+}
+function av_replace(PDO $pdo, array $oldItems, array $newItems, bool $oldReserved=true, string $actor='edicion'): void { if ($oldReserved) av_release($pdo,$oldItems,$actor); av_reserve($pdo,$newItems,$actor); }
+function av_guard(PDO $pdo, array $items): void { av_reserve($pdo,$items); }
+function av_stock_set(PDO $pdo, string $id, bool $controlled, int $quantity, int $threshold, string $actor): void {
+    $valid=array_column(av_model(av_catalog($pdo))['ingredients'],'id'); if (!in_array($id,$valid,true)) throw new InvalidArgumentException('Ingrediente desconocido');
+    $q=$pdo->prepare('INSERT INTO ingredient_stock (ingredient_id,controlled,quantity,low_threshold,updated_by) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE controlled=VALUES(controlled),quantity=VALUES(quantity),low_threshold=VALUES(low_threshold),updated_at=NOW(),updated_by=VALUES(updated_by)'); $q->execute([$id,(int)$controlled,max(0,$quantity),max(0,$threshold),$actor]);
 }
 function av_set(PDO $pdo, array $ids, bool $available, string $actor): void {
     $valid=array_column(av_model(av_catalog($pdo))['ingredients'],'id');

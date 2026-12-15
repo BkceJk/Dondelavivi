@@ -39,6 +39,20 @@ const chileDateKey = (value = new Date()) => {
   const map = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${map.year}-${map.month}-${map.day}`;
 };
+const businessDayKey = (value = new Date()) => {
+  const date = new Date(value);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  let key = `${map.year}-${map.month}-${map.day}`;
+  if (Number(map.hour) < 5) {
+    const previous = new Date(`${key}T12:00:00Z`);
+    previous.setUTCDate(previous.getUTCDate() - 1);
+    key = previous.toISOString().slice(0, 10);
+  }
+  return key;
+};
 const fmtMoney = (value) => money.format(Number(value || 0));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 const slug = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -1846,7 +1860,7 @@ function deleteSelectedOrder() {
 function renderDocuments() {
   const datePicker = $("#documentFilterDate");
   if (datePicker && !datePicker.value) {
-    datePicker.value = chileDateKey();
+    datePicker.value = businessDayKey();
   }
   const todayOrders = todaysOrders();
   const metrics = calculateMetrics(todayOrders);
@@ -2113,7 +2127,7 @@ function receiptTextLines(order) {
 
 function todaysOrders() {
   const key = todayKey();
-  return state.orders.filter((order) => order.createdAt && chileDateKey(order.createdAt) === key);
+  return state.orders.filter((order) => order.createdAt && (order.businessDate || businessDayKey(order.createdAt)) === key);
 }
 
 function calculateMetrics(orders) {
@@ -2139,7 +2153,7 @@ function calculateMetrics(orders) {
 
 function todayKey() {
   const picker = $("#documentFilterDate");
-  return picker && picker.value ? picker.value : chileDateKey();
+  return picker && picker.value ? picker.value : businessDayKey();
 }
 
 function getDailyExpenses() {
@@ -2182,8 +2196,8 @@ function getShift() {
 
 async function loadShift() {
   const shift = await api("shift.php");
-  const today = chileDateKey();
-  if (shift.openedAt && chileDateKey(shift.openedAt) !== today && shift.open) return { ...shift, open: false };
+  const today = businessDayKey();
+  if (shift.open && shift.businessDate && shift.businessDate !== today) return { ...shift, open: false };
   return shift;
 }
 

@@ -1,10 +1,11 @@
 <?php
 require __DIR__ . '/db.php';
+require_once __DIR__ . '/business_day.php';
 
 try {
     $pdo = db();
     $method = $_SERVER['REQUEST_METHOD'];
-    $date = $_GET['date'] ?? date('Y-m-d');
+    $date = $_GET['date'] ?? business_day_key();
 
     if ($method === 'GET') {
         $stmt = $pdo->prepare('SELECT id, description, amount, created_at FROM daily_expenses WHERE expense_date = ? ORDER BY created_at DESC');

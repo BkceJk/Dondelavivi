@@ -1,0 +1,228 @@
+{
+  "settings": {
+    "addedIngredientPrice": 1000,
+    "dailyDeductions": [
+      { "id": "fixed-costs", "name": "Costos Fijos", "amount": 6000 },
+      { "id": "worker-1", "name": "Pago trabajador 1", "amount": 15000 },
+      { "id": "worker-2", "name": "Pago trabajador 2", "amount": 15000 },
+      { "id": "investment", "name": "Pago Inversion", "amount": 10000 }
+    ],
+    "savingPercentAfterDeductions": 30
+  },
+  "categories": [
+    {
+      "id": "papas-fritas",
+      "name": "Papas Fritas",
+      "description": "Papas 100% naturales",
+      "items": [
+        { "id": "papa-individual", "name": "Papa Individual", "price": 3000, "baseIngredients": ["Papas"] },
+        { "id": "papa-2-personas", "name": "Papa 2 Personas", "price": 5500, "baseIngredients": ["Papas"] }
+      ]
+    },
+    {
+      "id": "salchipapas",
+      "name": "Salchipapas",
+      "description": "Papas + Vienesas",
+      "items": [
+        { "id": "salchipapa-individual", "name": "Individual", "price": 4000, "baseIngredients": ["Papas", "Vienesas"] },
+        { "id": "salchipapa-2-personas", "name": "2 Personas", "price": 75000, "baseIngredients": ["Papas", "Vienesas"] }
+      ]
+    },
+    {
+      "id": "papas-mechadas",
+      "name": "Papas Mechadas",
+      "description": "Papas + Carne Mechada",
+      "items": [
+        { "id": "papas-mechadas-individual", "name": "Individual", "price": 5000, "baseIngredients": ["Papas", "Carne Mechada"] },
+        { "id": "papas-mechadas-2-personas", "name": "2 Personas", "price": 9000, "baseIngredients": ["Papas", "Carne Mechada"] },
+        { "id": "papas-mechadas-4-personas", "name": "4 Personas", "price": 15000, "baseIngredients": ["Papas", "Carne Mechada"] },
+        { "id": "papas-mechadas-6-personas", "name": "6 Personas", "price": 20000, "baseIngredients": ["Papas", "Carne Mechada"] }
+      ]
+    },
+    {
+      "id": "papas-especiales",
+      "name": "Papas Especiales",
+      "description": "Papas + Cebolla Caramelizada + Champinon + Queso Fundido",
+      "items": [
+        { "id": "papas-especiales-individual", "name": "Individual", "price": 6000, "baseIngredients": ["Papas", "Cebolla Caramelizada", "Champinon", "Queso Fundido"] },
+        { "id": "papas-especiales-2-personas", "name": "2 Personas", "price": 10000, "baseIngredients": ["Papas", "Cebolla Caramelizada", "Champinon", "Queso Fundido"] },
+        { "id": "papas-especiales-4-personas", "name": "4 Personas", "price": 15000, "baseIngredients": ["Papas", "Cebolla Caramelizada", "Champinon", "Queso Fundido"] },
+        { "id": "papas-especiales-6-personas", "name": "6 Personas", "price": 20000, "baseIngredients": ["Papas", "Cebolla Caramelizada", "Champinon", "Queso Fundido"] }
+      ]
+    },
+    {
+      "id": "pincho-mechado",
+      "name": "Pincho Mechado",
+      "description": "Papa + Carne Mechada + 2 Agregados a Eleccion",
+      "items": [
+        { "id": "pincho-mechado-individual", "name": "Individual", "price": 6000, "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 },
+        { "id": "pincho-mechado-2-personas", "name": "2 Personas", "price": 12000, "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 },
+        { "id": "pincho-mechado-4-personas", "name": "4 Personas", "price": 18000, "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 },
+        { "id": "pincho-mechado-6-personas", "name": "6 Personas", "price": 23000, "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 }
+      ]
+    },
+    {
+      "id": "papa-a-la-crema",
+      "name": "Papa a la Crema",
+      "description": "Papa + Pollo Trozado + Choclo + Champinon + Crema",
+      "items": [
+        { "id": "papa-crema-individual", "name": "Individual", "price": 6000, "baseIngredients": ["Papa", "Pollo Trozado", "Choclo", "Champinon", "Crema"] },
+        { "id": "papa-crema-2-personas", "name": "2 Personas", "price": 12000, "baseIngredients": ["Papa", "Pollo Trozado", "Choclo", "Champinon", "Crema"] },
+        { "id": "papa-crema-4-personas", "name": "4 Personas", "price": 18000, "baseIngredients": ["Papa", "Pollo Trozado", "Choclo", "Champinon", "Crema"] },
+        { "id": "papa-crema-6-personas", "name": "6 Personas", "price": 23000, "baseIngredients": ["Papa", "Pollo Trozado", "Choclo", "Champinon", "Crema"] }
+      ]
+    },
+    {
+      "id": "pichangas",
+      "name": "Pichangas",
+      "description": "Papa + Carne Vacuno + Carne Cerdo + Ave + Vienesa + Palta + Tomate + Huevo + Aceituna + Pickle",
+      "items": [
+        { "id": "pichanga-2-personas", "name": "2 Personas", "price": 12000, "baseIngredients": ["Papa", "Carne Vacuno", "Carne Cerdo", "Ave", "Vienesa", "Palta", "Tomate", "Huevo", "Aceituna", "Pickle"], "requiresUnitCustomization": true },
+        { "id": "pichanga-4-personas", "name": "4 Personas", "price": 18000, "baseIngredients": ["Papa", "Carne Vacuno", "Carne Cerdo", "Ave", "Vienesa", "Palta", "Tomate", "Huevo", "Aceituna", "Pickle"], "requiresUnitCustomization": true },
+        { "id": "pichanga-6-personas", "name": "6 Personas", "price": 23000, "baseIngredients": ["Papa", "Carne Vacuno", "Carne Cerdo", "Ave", "Vienesa", "Palta", "Tomate", "Huevo", "Aceituna", "Pickle"], "requiresUnitCustomization": true }
+      ]
+    },
+    {
+      "id": "chorrillanas",
+      "name": "Chorrillanas",
+      "description": "Papa + Carne Vacuno + Carne Cerdo + Ave + Vienesa + Cebolla Caramelizada + Huevos Fritos",
+      "items": [
+        { "id": "chorrillana-2-personas", "name": "2 Personas", "price": 12000, "baseIngredients": ["Papa", "Carne Vacuno", "Carne Cerdo", "Ave", "Vienesa", "Cebolla Caramelizada", "Huevos Fritos"], "requiresUnitCustomization": true },
+        { "id": "chorrillana-4-personas", "name": "4 Personas", "price": 18000, "baseIngredients": ["Papa", "Carne Vacuno", "Carne Cerdo", "Ave", "Vienesa", "Cebolla Caramelizada", "Huevos Fritos"], "requiresUnitCustomization": true },
+        { "id": "chorrillana-6-personas", "name": "6 Personas", "price": 23000, "baseIngredients": ["Papa", "Carne Vacuno", "Carne Cerdo", "Ave", "Vienesa", "Cebolla Caramelizada", "Huevos Fritos"], "requiresUnitCustomization": true }
+      ]
+    },
+    {
+      "id": "completos-vienesas",
+      "name": "Completos Vienesas",
+      "description": "Completos con vienesa",
+      "items": [
+        { "id": "hot-dog", "name": "Hot Dog", "price": 1500, "baseIngredients": ["Pan", "Vienesa"] },
+        { "id": "chucrut", "name": "Chucrut", "price": 1800, "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"] },
+        { "id": "italiano-vienesa", "name": "Italiano", "price": 2000, "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"] },
+        { "id": "aleman", "name": "Aleman", "price": 2000, "baseIngredients": ["Vienesa", "Chucrut", "Tomate", "Mayonesa"] },
+        { "id": "dinamico", "name": "Dinamico", "price": 2300, "baseIngredients": ["Vienesa", "Chucrut", "Palta", "Tomate", "Mayonesa"] },
+        { "id": "comple-papa", "name": "Comple-papa", "price": 2000, "baseIngredients": ["Vienesa", "Papas Fritas", "Mayonesa"] }
+      ]
+    },
+    {
+      "id": "completos-ave",
+      "name": "Completos Ave",
+      "description": "Completos con ave",
+      "items": [
+        { "id": "hot-bird", "name": "Hot Bird", "price": 2300, "baseIngredients": ["Pan", "Ave", "Mayonesa"] },
+        { "id": "luco-ave", "name": "Luco", "price": 2600, "baseIngredients": ["Ave", "Queso Fundido", "Mayonesa"] },
+        { "id": "italiano-ave", "name": "Italiano", "price": 2600, "baseIngredients": ["Ave", "Palta", "Tomate", "Mayonesa"] }
+      ]
+    },
+    {
+      "id": "completos-mechados",
+      "name": "Completos Mechados",
+      "description": "Completos con carne mechada",
+      "items": [
+        { "id": "hot-burning", "name": "Hot Burning", "price": 3000, "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"] },
+        { "id": "luco-mechado", "name": "Luco", "price": 3300, "baseIngredients": ["Carne Mechada", "Queso Fundido", "Mayonesa"] },
+        { "id": "italiano-mechado", "name": "Italiano", "price": 3300, "baseIngredients": ["Carne Mechada", "Palta", "Tomate", "Mayonesa"] }
+      ]
+    },
+    {
+      "id": "completos-churrasco-vacuno",
+      "name": "Completos Churrasco Vacuno",
+      "description": "Completos con churrasco vacuno",
+      "items": [
+        { "id": "hot-beef", "name": "Hot Beef", "price": 3000, "baseIngredients": ["Pan", "Carne Vacuno", "Mayonesa"] },
+        { "id": "luco-vacuno", "name": "Luco", "price": 3300, "baseIngredients": ["Carne Vacuno", "Queso Fundido", "Mayonesa"] },
+        { "id": "italiano-vacuno", "name": "Italiano", "price": 3300, "baseIngredients": ["Carne Vacuno", "Palta", "Tomate", "Mayonesa"] }
+      ]
+    },
+    {
+      "id": "sandwich",
+      "name": "Sandwich",
+      "description": "Mechados - Ave - Churrasco",
+      "items": [
+        { "id": "solo-carne", "name": "Solo Carne", "price": 4500, "baseIngredients": ["Pan", "Carne", "Mayonesa"], "requiresMeatChoice": true },
+        { "id": "barros-luco", "name": "Barros Luco", "price": 5500, "baseIngredients": ["Carne", "Queso Fundido", "Mayonesa"], "requiresMeatChoice": true },
+        { "id": "italiano-sandwich", "name": "Italiano", "price": 5500, "baseIngredients": ["Carne", "Palta", "Tomate", "Mayonesa"], "requiresMeatChoice": true },
+        { "id": "a-lo-pobre", "name": "A lo pobre", "price": 6500, "baseIngredients": ["Carne", "Papas Fritas", "Cebolla Caramelizada", "Huevo Frito", "Mayonesa"], "requiresMeatChoice": true },
+        { "id": "chacarero", "name": "Chacarero", "price": 6500, "baseIngredients": ["Carne", "Tomate", "Poroto Verde", "Aji Verde", "Mayonesa"], "requiresMeatChoice": true }
+      ]
+    },
+    {
+      "id": "promociones",
+      "name": "Promociones",
+      "description": "Combos promocionales",
+      "items": [
+        { "id": "promo-2-sandwich-papas", "name": "2 Sandwich Luco o Italiano + 2 Papas Individuales", "price": 15000, "baseIngredients": [], "components": [
+          { "name": "Sandwich 1", "baseIngredients": ["Carne", "Mayonesa"], "requiresMeatChoice": true, "requiresMayoChoice": true },
+          { "name": "Sandwich 2", "baseIngredients": ["Carne", "Mayonesa"], "requiresMeatChoice": true, "requiresMayoChoice": true },
+          { "name": "Papa Individual 1", "baseIngredients": ["Papas"] },
+          { "name": "Papa Individual 2", "baseIngredients": ["Papas"] }
+        ] },
+        { "id": "promo-4-italianos-papa", "name": "4 Completos Italianos + 1 Papa Individual", "price": 10000, "baseIngredients": [], "components": [
+          { "name": "Completo Italiano 1", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Italiano 2", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Italiano 3", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Italiano 4", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Papa Individual", "baseIngredients": ["Papas"] }
+        ] },
+        { "id": "promo-4-mechados-papa", "name": "4 Completos Mechados + 1 Papa Individual", "price": 15000, "baseIngredients": [], "components": [
+          { "name": "Completo Mechado 1", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Mechado 2", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Mechado 3", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Mechado 4", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Papa Individual", "baseIngredients": ["Papas"] }
+        ] },
+        { "id": "promo-pincho-completo", "name": "1 Pincho 2P + 1 Completo Mechado", "price": 15000, "baseIngredients": [], "components": [
+          { "name": "Pincho 2P", "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 },
+          { "name": "Completo Mechado", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true }
+        ] },
+        { "id": "promo-crema-completo", "name": "1 Papa a la Crema 2P + 1 Completo Mechado", "price": 15000, "baseIngredients": [], "components": [
+          { "name": "Papa a la Crema 2P", "baseIngredients": ["Papa", "Pollo Trozado", "Choclo", "Champinon", "Crema"] },
+          { "name": "Completo Mechado", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true }
+        ] },
+        { "id": "promo-pinchos-italianos", "name": "2 Pincho Individuales + 2 Completos Italianos", "price": 15000, "baseIngredients": [], "components": [
+          { "name": "Pincho Individual 1", "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 },
+          { "name": "Pincho Individual 2", "baseIngredients": ["Papa", "Carne Mechada"], "freeBaseAddOnCount": 2 },
+          { "name": "Completo Italiano 1", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Italiano 2", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true }
+        ] },
+        { "id": "promo-4-chucrut-papa", "name": "4 Completos Chucrut + 1 Papa", "price": 10000, "baseIngredients": [], "components": [
+          { "name": "Completo Chucrut 1", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Chucrut 2", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Chucrut 3", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Chucrut 4", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Papa Individual", "baseIngredients": ["Papas"] }
+        ] },
+        { "id": "promo-mixta-chucrut-italianos", "name": "2 Completos Chucrut + 2 Completos Italianos + 1 Papa", "price": 10000, "baseIngredients": [], "components": [
+          { "name": "Completo Chucrut 1", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Chucrut 2", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Italiano 1", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Italiano 2", "baseIngredients": ["Vienesa", "Palta", "Tomate", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Papa Individual", "baseIngredients": ["Papas"] }
+        ] },
+        { "id": "promo-mechados-chucrut", "name": "2 Completos Mechados + 2 Chucrut", "price": 10000, "baseIngredients": [], "components": [
+          { "name": "Completo Mechado 1", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Mechado 2", "baseIngredients": ["Pan", "Carne Mechada", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Chucrut 1", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true },
+          { "name": "Completo Chucrut 2", "baseIngredients": ["Vienesa", "Chucrut", "Mayonesa"], "requiresMayoChoice": true }
+        ] }
+      ]
+    }
+  ],
+  "meats": [
+    { "id": "mechada", "name": "Mechada" },
+    { "id": "ave", "name": "Ave" },
+    { "id": "churrasco", "name": "Churrasco" }
+  ],
+  "addOns": [
+    { "id": "queso", "name": "Queso", "price": 1000 },
+    { "id": "champinon", "name": "Champinon", "price": 1000 },
+    { "id": "poroto-verde", "name": "Poroto Verde", "price": 1000 },
+    { "id": "choclo", "name": "Choclo", "price": 1000 },
+    { "id": "palta", "name": "Palta", "price": 1000 },
+    { "id": "tomate", "name": "Tomate", "price": 1000 },
+    { "id": "huevo", "name": "Huevo", "price": 1000 },
+    { "id": "pickle", "name": "Pickle", "price": 1000 },
+    { "id": "aceituna", "name": "Aceituna", "price": 1000 }
+  ]
+}

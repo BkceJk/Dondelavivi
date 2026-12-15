@@ -36,9 +36,12 @@ CREATE TABLE IF NOT EXISTS orders (
   total INT NOT NULL DEFAULT 0,
   status VARCHAR(60) NOT NULL DEFAULT 'Recibido',
   created_at DATETIME NOT NULL,
+  business_date DATE NULL,
   status_changed_at DATETIME NOT NULL,
   visible TINYINT(1) NOT NULL DEFAULT 1,
+  stock_reserved TINYINT(1) NOT NULL DEFAULT 0,
   INDEX idx_orders_created_at (created_at),
+  INDEX idx_orders_business_date (business_date),
   INDEX idx_orders_visible (visible),
   INDEX idx_orders_status (status)
 );
@@ -51,9 +54,12 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS manual_charges_json JSON NULL AFTER 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal INT NOT NULL DEFAULT 0;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS sale_discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER subtotal;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS sale_discount INT NOT NULL DEFAULT 0 AFTER subtotal;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS stock_reserved TINYINT(1) NOT NULL DEFAULT 0 AFTER visible;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS business_date DATE NULL AFTER created_at;
 ALTER TABLE orders MODIFY COLUMN status VARCHAR(60) NOT NULL DEFAULT 'Recibido';
 
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_business_date ON orders (business_date);
 CREATE INDEX IF NOT EXISTS idx_orders_visible ON orders (visible);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status);
 
@@ -70,6 +76,9 @@ CREATE TABLE IF NOT EXISTS daily_closures (
   total INT NOT NULL DEFAULT 0,
   tomorrow_cash INT NOT NULL DEFAULT 0
 );
+
+ALTER TABLE daily_closures ADD COLUMN IF NOT EXISTS business_date DATE NULL AFTER closed_at;
+CREATE INDEX IF NOT EXISTS idx_daily_closures_business_date ON daily_closures (business_date);
 
 CREATE TABLE IF NOT EXISTS daily_expenses (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -122,6 +131,28 @@ CREATE TABLE IF NOT EXISTS meats (
   active TINYINT(1) NOT NULL DEFAULT 1,
   sort_order INT NOT NULL DEFAULT 0
 );
+
+-- Inventario opcional por ingrediente. controlled=0 significa stock ilimitado.
+CREATE TABLE IF NOT EXISTS ingredient_stock (
+  ingredient_id VARCHAR(160) PRIMARY KEY,
+  controlled TINYINT(1) NOT NULL DEFAULT 0,
+  quantity INT NOT NULL DEFAULT 0,
+  low_threshold INT NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_by VARCHAR(64) NOT NULL DEFAULT 'setup'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ingredient_stock_audit (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ingredient_id VARCHAR(160) NOT NULL,
+  change_amount INT NOT NULL,
+  quantity_after INT NOT NULL,
+  reason VARCHAR(80) NOT NULL,
+  actor VARCHAR(64) NOT NULL,
+  changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_stock_audit_ingredient (ingredient_id),
+  INDEX idx_stock_audit_changed (changed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO meats (id, name, active, sort_order) VALUES
   ('mechada', 'Mechada', 1, 0),

@@ -2,6 +2,7 @@
 require __DIR__ . '/db.php';
 require_once __DIR__ . '/closure_notifications.php';
 require_once __DIR__ . '/staff_access.php';
+require_once __DIR__ . '/business_day.php';
 
 try {
     $pdo = db();
@@ -14,6 +15,7 @@ try {
             'openingCash' => 0,
             'openedAt' => null,
             'lastClosedAt' => null,
+            'businessDate' => business_day_key(),
         ]));
     }
 
@@ -24,6 +26,7 @@ try {
             'open' => true,
             'openingCash' => (int) ($input['openingCash'] ?? 0),
             'openedAt' => date('c'),
+            'businessDate' => business_day_key(),
             'lastClosedAt' => $input['lastClosedAt'] ?? null,
             'openedBy' => $actor,
         ];
@@ -44,11 +47,12 @@ try {
             $currentShift = json_decode($lock->fetchColumn() ?: '{}', true);
             if (empty($currentShift['open'])) throw new RuntimeException('El turno ya está cerrado. Actualiza la página.');
             $stmt = $pdo->prepare(
-                'INSERT INTO daily_closures (closed_at, report_json, total, tomorrow_cash, closed_by_user_id)
-                 VALUES (NOW(), :report_json, :total, :tomorrow_cash, :closed_by_user_id)'
+                'INSERT INTO daily_closures (closed_at, business_date, report_json, total, tomorrow_cash, closed_by_user_id)
+                 VALUES (NOW(), :business_date, :report_json, :total, :tomorrow_cash, :closed_by_user_id)'
             );
             $stmt->execute([
                 ':report_json' => json_encode($input, JSON_UNESCAPED_UNICODE),
+                ':business_date' => $input['shiftDate'] ?? ($currentShift['businessDate'] ?? business_day_key()),
                 ':total' => $total,
                 ':tomorrow_cash' => (int) ($input['tomorrowCash'] ?? 0),
                 ':closed_by_user_id' => $actor['id'] ?? null,
@@ -64,14 +68,15 @@ try {
                 $delete->execute($orderIds);
             }
             if (!empty($input['shiftDate'])) {
-                $deleteDate = $pdo->prepare("DELETE FROM orders WHERE DATE(created_at) = ?");
-                $deleteDate->execute([$input['shiftDate']]);
+                $deleteDate = $pdo->prepare("DELETE FROM orders WHERE business_date = ? OR (business_date IS NULL AND DATE(created_at) = ?)");
+                $deleteDate->execute([$input['shiftDate'], $input['shiftDate']]);
             }
             setting_set($pdo, 'shift_state', [
                 'open' => false,
                 'openingCash' => (int) ($input['tomorrowCash'] ?? 0),
                 'openedAt' => null,
                 'lastClosedAt' => date('c'),
+                'businessDate' => null,
                 'closedBy' => $actor,
             ]);
             staff_log($pdo, $actor, 'shift.closed', 'daily_closure', (string) $closureId, ['total' => $total]);

@@ -3,6 +3,7 @@ require __DIR__ . '/db.php';
 require_once __DIR__ . '/order_notifications.php';
 require_once __DIR__ . '/availability_lib.php';
 require_once __DIR__ . '/staff_access.php';
+require_once __DIR__ . '/business_day.php';
 
 function normalize_manual_charges($charges): array
 {
@@ -93,6 +94,7 @@ function database_order(array $row): array
         'total' => (int) $row['total'],
         'status' => $row['status'],
         'createdAt' => date('c', strtotime($row['created_at'])),
+        'businessDate' => $row['business_date'] ?? business_day_key($row['created_at'] ?? null),
         'statusChangedAt' => date('c', strtotime($row['status_changed_at'])),
         'visible' => (bool) $row['visible'],
         'createdBy' => !empty($row['created_by_user_id']) ? [
@@ -120,6 +122,7 @@ function require_order_fields(array $order): void
 try {
     $method = $_SERVER['REQUEST_METHOD'];
     $pdo = db();
+    av_setup($pdo);
 
     if ($method === 'GET') {
         $stmt = $pdo->query('SELECT o.*, created_by.display_name AS created_by_name, created_by.username AS created_by_username, updated_by.display_name AS updated_by_name, updated_by.username AS updated_by_username FROM orders o LEFT JOIN staff_users created_by ON created_by.id = o.created_by_user_id LEFT JOIN staff_users updated_by ON updated_by.id = o.updated_by_user_id ORDER BY o.created_at DESC');
@@ -143,8 +146,8 @@ try {
         $pdo->beginTransaction();
         av_guard($pdo, $order['items']);
         $stmt = $pdo->prepare(
-            'INSERT INTO orders (id, ticket, customer_name, payment_method, source, callback_phone, notes, delivery_json, items_json, manual_charges_json, subtotal, sale_discount_percent, sale_discount, total, status, created_at, status_changed_at, visible, created_by_user_id, updated_by_user_id)
-             VALUES (:id, :ticket, :customer_name, :payment_method, :source, :callback_phone, :notes, :delivery_json, :items_json, :manual_charges_json, :subtotal, :sale_discount_percent, :sale_discount, :total, :status, :created_at, :status_changed_at, :visible, :created_by_user_id, :updated_by_user_id)'
+            'INSERT INTO orders (id, ticket, customer_name, payment_method, source, callback_phone, notes, delivery_json, items_json, manual_charges_json, subtotal, sale_discount_percent, sale_discount, total, status, created_at, business_date, status_changed_at, visible, stock_reserved, created_by_user_id, updated_by_user_id)
+             VALUES (:id, :ticket, :customer_name, :payment_method, :source, :callback_phone, :notes, :delivery_json, :items_json, :manual_charges_json, :subtotal, :sale_discount_percent, :sale_discount, :total, :status, :created_at, :business_date, :status_changed_at, :visible, 1, :created_by_user_id, :updated_by_user_id)'
         );
         $stmt->execute([
             ':id' => $order['id'],
@@ -163,6 +166,7 @@ try {
             ':total' => $totals['total'],
             ':status' => $order['status'],
             ':created_at' => date('Y-m-d H:i:s', strtotime($order['createdAt'])),
+            ':business_date' => business_day_key($order['createdAt']),
             ':status_changed_at' => date('Y-m-d H:i:s', strtotime($order['statusChangedAt'])),
             ':visible' => !empty($order['visible']) ? 1 : 0,
             ':created_by_user_id' => $actor['id'] ?? null,
@@ -197,13 +201,15 @@ try {
         $order['delivery'] = order_delivery_meta($order);
         $order['fulfillmentType'] = $order['delivery']['fulfillmentType'];
         $order['scheduledTime'] = $order['delivery']['scheduledTime'];
-        if (($order['items'] ?? []) != (json_decode($existing['items_json'], true) ?: [])) av_guard($pdo, $order['items']);
+        $itemsChanged = ($order['items'] ?? []) != (json_decode($existing['items_json'], true) ?: []);
+        if ($itemsChanged) av_replace($pdo, database_order($existing)['items'], $order['items'], !empty($existing['stock_reserved']), 'edicion');
         $stmt = $pdo->prepare(
             'UPDATE orders
              SET customer_name = :customer_name, payment_method = :payment_method, source = :source, callback_phone = :callback_phone, notes = :notes,
                  delivery_json = :delivery_json, items_json = :items_json, manual_charges_json = :manual_charges_json, subtotal = :subtotal,
                  sale_discount_percent = :sale_discount_percent, sale_discount = :sale_discount, total = :total,
                  status = :status, status_changed_at = :status_changed_at, visible = :visible,
+                 stock_reserved = CASE WHEN :stock_items_changed = 1 THEN 1 ELSE stock_reserved END,
                  updated_by_user_id = COALESCE(:updated_by_user_id, updated_by_user_id)
              WHERE id = :id'
         );
@@ -224,6 +230,7 @@ try {
             ':status' => $order['status'],
             ':status_changed_at' => date('Y-m-d H:i:s', strtotime($order['statusChangedAt'])),
             ':visible' => !empty($order['visible']) ? 1 : 0,
+            ':stock_items_changed' => $itemsChanged ? 1 : 0,
             ':updated_by_user_id' => $actor['id'] ?? null,
         ]);
         $find->execute([$id]);
@@ -237,8 +244,11 @@ try {
 
     if ($method === 'DELETE') {
         $id = $_GET['id'] ?? '';
-        $stmt = $pdo->prepare('DELETE FROM orders WHERE id = ?');
-        $stmt->execute([$id]);
+        $pdo->beginTransaction();
+        $find=$pdo->prepare('SELECT items_json,stock_reserved FROM orders WHERE id=? FOR UPDATE'); $find->execute([$id]); $old=$find->fetch();
+        if ($old && !empty($old['stock_reserved'])) av_release($pdo,json_decode($old['items_json'],true)?:[],'eliminacion');
+        $stmt = $pdo->prepare('DELETE FROM orders WHERE id = ?'); $stmt->execute([$id]);
+        $pdo->commit();
         send_json(['ok' => true]);
     }
 
