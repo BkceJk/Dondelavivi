@@ -1,0 +1,7 @@
+.availability-dialog{width:min(640px,calc(100vw - 24px));max-height:85vh;padding:22px;overflow:auto;border:1px solid #526151;border-radius:16px;background:var(--panel,#18221c);color:inherit}
+.availability-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.availability-head h2{margin:0}
+.availability-dialog p{line-height:1.5}.availability-note{font-size:.88rem;opacity:.85}.availability-dialog label{display:block}.availability-dialog input[type=search]{display:block;width:100%;margin:8px 0 14px;padding:12px}.availability-filter{margin-bottom:12px}
+.availability-dialog .availability-filter{display:flex;align-items:center;gap:8px}.availability-dialog .availability-filter input[type=checkbox]{width:20px;height:20px;margin:0;flex:0 0 20px}
+.availability-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #526151;padding:12px 0}.availability-row small{display:block;margin-top:4px;opacity:.8}.availability-row button{min-height:42px}
+.availability-warning{padding:12px;margin:10px 0;border:1px solid #d49b42;background:#503710;color:#fff0cc;border-radius:10px;line-height:1.5}.availability-warning[hidden]{display:none}
+@media(max-width:600px){#availabilityBtn{font-size:12px;max-width:150px}.availability-dialog{padding:14px}.availability-row strong{font-size:14px}}

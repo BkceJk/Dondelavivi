@@ -1555,3 +1555,5 @@ input:focus, textarea:focus {
     box-shadow: none !important;
   }
 }
+
+.document-order-meta .document-status{font-weight:800}.document-order-meta .document-status.preparing{background:#fff1d6;color:#a76500}.document-order-meta .document-status.ready{background:#e8f2ff;color:#1764c6}.document-order-meta .document-status.delivered{background:#e5f7ef;color:#16845a}

@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/db.php';
+require_once __DIR__ . '/order_notifications.php';
+require_once __DIR__ . '/availability_lib.php';
+require_once __DIR__ . '/staff_access.php';
 
 function normalize_manual_charges($charges): array
 {
@@ -92,6 +95,16 @@ function database_order(array $row): array
         'createdAt' => date('c', strtotime($row['created_at'])),
         'statusChangedAt' => date('c', strtotime($row['status_changed_at'])),
         'visible' => (bool) $row['visible'],
+        'createdBy' => !empty($row['created_by_user_id']) ? [
+            'id' => (int) $row['created_by_user_id'],
+            'displayName' => $row['created_by_name'] ?? '',
+            'username' => $row['created_by_username'] ?? '',
+        ] : null,
+        'updatedBy' => !empty($row['updated_by_user_id']) ? [
+            'id' => (int) $row['updated_by_user_id'],
+            'displayName' => $row['updated_by_name'] ?? '',
+            'username' => $row['updated_by_username'] ?? '',
+        ] : null,
     ];
 }
 
@@ -109,7 +122,7 @@ try {
     $pdo = db();
 
     if ($method === 'GET') {
-        $stmt = $pdo->query('SELECT * FROM orders ORDER BY created_at DESC');
+        $stmt = $pdo->query('SELECT o.*, created_by.display_name AS created_by_name, created_by.username AS created_by_username, updated_by.display_name AS updated_by_name, updated_by.username AS updated_by_username FROM orders o LEFT JOIN staff_users created_by ON created_by.id = o.created_by_user_id LEFT JOIN staff_users updated_by ON updated_by.id = o.updated_by_user_id ORDER BY o.created_at DESC');
         $orders = array_map('database_order', $stmt->fetchAll());
         send_json($orders);
     }
@@ -122,9 +135,16 @@ try {
         $order['delivery'] = order_delivery_meta($order);
         $order['fulfillmentType'] = $order['delivery']['fulfillmentType'];
         $order['scheduledTime'] = $order['delivery']['scheduledTime'];
+        $actor = staff_actor($pdo);
+        if ($actor) {
+            $order['createdBy'] = $actor;
+            $order['updatedBy'] = $actor;
+        }
+        $pdo->beginTransaction();
+        av_guard($pdo, $order['items']);
         $stmt = $pdo->prepare(
-            'INSERT INTO orders (id, ticket, customer_name, payment_method, source, callback_phone, notes, delivery_json, items_json, manual_charges_json, subtotal, sale_discount_percent, sale_discount, total, status, created_at, status_changed_at, visible)
-             VALUES (:id, :ticket, :customer_name, :payment_method, :source, :callback_phone, :notes, :delivery_json, :items_json, :manual_charges_json, :subtotal, :sale_discount_percent, :sale_discount, :total, :status, :created_at, :status_changed_at, :visible)'
+            'INSERT INTO orders (id, ticket, customer_name, payment_method, source, callback_phone, notes, delivery_json, items_json, manual_charges_json, subtotal, sale_discount_percent, sale_discount, total, status, created_at, status_changed_at, visible, created_by_user_id, updated_by_user_id)
+             VALUES (:id, :ticket, :customer_name, :payment_method, :source, :callback_phone, :notes, :delivery_json, :items_json, :manual_charges_json, :subtotal, :sale_discount_percent, :sale_discount, :total, :status, :created_at, :status_changed_at, :visible, :created_by_user_id, :updated_by_user_id)'
         );
         $stmt->execute([
             ':id' => $order['id'],
@@ -145,7 +165,11 @@ try {
             ':created_at' => date('Y-m-d H:i:s', strtotime($order['createdAt'])),
             ':status_changed_at' => date('Y-m-d H:i:s', strtotime($order['statusChangedAt'])),
             ':visible' => !empty($order['visible']) ? 1 : 0,
+            ':created_by_user_id' => $actor['id'] ?? null,
+            ':updated_by_user_id' => $actor['id'] ?? null,
         ]);
+        staff_log($pdo, $actor, 'order.created', 'order', (string) $order['id'], ['ticket' => $order['ticket']]);
+        $pdo->commit();
         send_json($order, 201);
     }
 
@@ -155,24 +179,32 @@ try {
             send_json(['error' => 'Falta id del pedido'], 400);
         }
         $input = json_input();
-        $find = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
+        $actor = staff_actor($pdo);
+        $pdo->beginTransaction();
+        $find = $pdo->prepare('SELECT * FROM orders WHERE id = ? FOR UPDATE');
         $find->execute([$id]);
         $existing = $find->fetch();
         if (!$existing) {
             send_json(['error' => 'Pedido no encontrado'], 404);
         }
-        $order = array_replace(database_order($existing), $input);
+        $beforeOrder = database_order($existing);
+        if (($input['notificationAction'] ?? '') === 'document.edit') {
+            unset($input['status'], $input['statusChangedAt'], $input['visible']);
+        }
+        $order = array_replace($beforeOrder, $input);
         $totals = order_totals($order);
         $order = array_merge($order, $totals);
         $order['delivery'] = order_delivery_meta($order);
         $order['fulfillmentType'] = $order['delivery']['fulfillmentType'];
         $order['scheduledTime'] = $order['delivery']['scheduledTime'];
+        if (($order['items'] ?? []) != (json_decode($existing['items_json'], true) ?: [])) av_guard($pdo, $order['items']);
         $stmt = $pdo->prepare(
             'UPDATE orders
              SET customer_name = :customer_name, payment_method = :payment_method, source = :source, callback_phone = :callback_phone, notes = :notes,
                  delivery_json = :delivery_json, items_json = :items_json, manual_charges_json = :manual_charges_json, subtotal = :subtotal,
                  sale_discount_percent = :sale_discount_percent, sale_discount = :sale_discount, total = :total,
-                 status = :status, status_changed_at = :status_changed_at, visible = :visible
+                 status = :status, status_changed_at = :status_changed_at, visible = :visible,
+                 updated_by_user_id = COALESCE(:updated_by_user_id, updated_by_user_id)
              WHERE id = :id'
         );
         $stmt->execute([
@@ -192,7 +224,14 @@ try {
             ':status' => $order['status'],
             ':status_changed_at' => date('Y-m-d H:i:s', strtotime($order['statusChangedAt'])),
             ':visible' => !empty($order['visible']) ? 1 : 0,
+            ':updated_by_user_id' => $actor['id'] ?? null,
         ]);
+        $find->execute([$id]);
+        $order = database_order($find->fetch());
+        if ($actor) $order['updatedBy'] = $actor;
+        notification_patch($pdo, $beforeOrder, $order);
+        staff_log($pdo, $actor, 'order.updated', 'order', (string) $id, ['ticket' => $order['ticket']]);
+        $pdo->commit();
         send_json($order);
     }
 
@@ -205,5 +244,9 @@ try {
 
     send_json(['error' => 'Metodo no permitido'], 405);
 } catch (Throwable $error) {
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    if ($error instanceof DomainException) send_json(['error' => $error->getMessage()], 409);
     fail($error);
 }

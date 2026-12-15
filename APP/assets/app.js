@@ -64,6 +64,11 @@ const elapsed = (iso) => {
 const scheduledTimeFor = (order) => order?.scheduledTime || order?.delivery?.scheduledTime || "";
 const fulfillmentTypeFor = (order) => order?.fulfillmentType || order?.delivery?.fulfillmentType || "";
 const isReadyForDelivery = (order) => order?.status === READY_ORDER_STATUS;
+const documentStatus = (order) => {
+  if (order?.status === "Entregado") return { label: "Entregado", tone: "delivered", detail: "Pedido finalizado" };
+  if (isReadyForDelivery(order)) return { label: "Avisado a caja", tone: "ready", detail: "Pedido listo para entregar" };
+  return { label: "En preparación", tone: "preparing", detail: `${elapsed(order?.createdAt)} en preparación` };
+};
 const readyNotificationKey = (order) => `${order.id}:${order.statusChangedAt || "ready"}`;
 
 const store = {
@@ -924,6 +929,7 @@ function addSelectedProductToCart() {
     units,
     total: item.price * quantity + extra
   };
+  try { window.Availability.assertItems([cartItem]); } catch (error) { alert(error.message); return; }
   if (existing) state.cart = state.cart.map((row) => row.id === existing.id ? cartItem : row);
   else state.cart.push(cartItem);
   $("#customizeDialog").close();
@@ -1329,6 +1335,7 @@ async function confirmPayment() {
   confirmButton.disabled = true;
   confirmButton.textContent = "Registrando...";
   try {
+    await window.Availability.assertFresh(state.cart);
     const ticketResult = await api("tickets.php", { method: "POST" });
     const order = {
       id: uid(),
@@ -1541,8 +1548,11 @@ async function saveOrder(order) {
   await api("orders.php", { method: "POST", body: order });
 }
 
-async function patchOrder(order) {
-  await api(`orders.php?id=${encodeURIComponent(order.id)}`, { method: "PATCH", body: order });
+async function patchOrder(order, action = "") {
+  const body = action === "kitchen.ready" || action === "kitchen.delivered"
+    ? { status: order.status, statusChangedAt: order.statusChangedAt, visible: order.visible, notificationAction: action }
+    : { ...order, ...(action ? { notificationAction: action } : {}) };
+  return await api(`orders.php?id=${encodeURIComponent(order.id)}`, { method: "PATCH", body });
 }
 
 async function deleteOrderApi(id) {
@@ -1640,7 +1650,7 @@ async function saveEditedOrder() {
   button.disabled = true;
   button.textContent = "Guardando...";
   try {
-    await patchOrder(updated);
+    await patchOrder(updated, "document.edit");
     state.orders = await loadOrders();
     state.editOrder = null;
     state.cart = [];
@@ -1792,11 +1802,11 @@ async function notifyOrderReady(id) {
     visible: true
   };
   try {
-    await patchOrder(order);
-    state.orders = state.orders.map((row) => row.id === order.id ? order : row);
+    const savedOrder = await patchOrder(order, "kitchen.ready");
+    state.orders = state.orders.map((row) => row.id === order.id ? savedOrder : row);
     if (state.selectedOrder?.id === order.id) {
-      state.selectedOrder = order;
-      renderOrderDetail(order);
+      state.selectedOrder = savedOrder;
+      renderOrderDetail(savedOrder);
     }
     renderKitchen();
     renderReadyNotifications();
@@ -1821,7 +1831,7 @@ function confirmDeliveredOrder(id) {
   confirmAction("Borrar pedido entregado", "El pedido saldra de Cocina y Caja, pero quedara guardado para reportes.", async () => {
     const order = { ...selected, status: "Entregado", statusChangedAt: nowIso(), visible: false };
     state.orders = state.orders.map((row) => row.id === order.id ? order : row);
-    await patchOrder(order);
+    await patchOrder(order, "kitchen.delivered");
     state.orders = await loadOrders();
     if ($("#orderDialog").open) $("#orderDialog").close();
     state.selectedOrder = null;
@@ -1874,6 +1884,7 @@ function renderDocuments() {
         <strong class="document-order-total">${fmtMoney(order.total)}</strong>
       </header>
       <div class="document-order-meta">
+        ${(() => { const status = documentStatus(order); return `<span class="document-status ${status.tone}">${status.label} · ${status.detail}</span>`; })()}
         <span>${new Date(order.createdAt).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}</span>
         <span>${order.paymentMethod}</span>
         <span>${order.source || "Presencial"}</span>
@@ -2263,8 +2274,7 @@ async function closeShift() {
     const closeOrders = todaysOrders();
     const closeMetrics = calculateMetrics(closeOrders);
     const closeExpenses = getDailyExpenses();
-    await exportDailyPdf(tomorrowCash);
-    state.orders = state.orders.map((order) => order.createdAt && chileDateKey(order.createdAt) === todayKey() ? { ...order, visible: false } : order);
+    const closeReport = await exportDailyPdf(tomorrowCash, { download: false });
     await api("shift.php?action=close", {
       method: "POST",
       body: {
@@ -2274,9 +2284,12 @@ async function closeShift() {
         deliveryTotal: closeMetrics.deliveryTotal,
         paymentTotals: closeMetrics.byPayment,
         orders: closeOrders,
-        shiftDate: todayKey()
+        shiftDate: todayKey(),
+        document: closeReport.document,
+        closeSummary: closeReport.summary
       }
     });
+    closeReport.doc.save(closeReport.document.filename);
     state.shift = await loadShift();
     state.orders = await loadOrders();
     state.expenses = await loadDailyExpenses();
@@ -2285,8 +2298,8 @@ async function closeShift() {
   });
 }
 
-async function exportDailyPdf(tomorrowCash) {
-  if (!window.jspdf?.jsPDF) return alert("No se pudo cargar jsPDF. Revisa conexion a internet para exportar PDF.");
+async function exportDailyPdf(tomorrowCash, options = {}) {
+  if (!window.jspdf?.jsPDF) throw new Error("No se pudo cargar jsPDF. Actualiza la página para generar el PDF del cierre.");
   const { jsPDF } = window.jspdf;
   const orders = todaysOrders();
   const metrics = calculateMetrics(orders);
@@ -2351,7 +2364,16 @@ async function exportDailyPdf(tomorrowCash) {
       new Date(order.createdAt).toLocaleTimeString("es-CL")
     ])
   });
-  doc.save(`cierre-donde-la-vivi-${todayKey()}.pdf`);
+  const filename = `cierre-donde-la-vivi-${todayKey()}.pdf`;
+  const document = { filename, mimeType: "application/pdf", data: doc.output("datauristring").split(",")[1] };
+  if (options.download !== false) doc.save(filename);
+  return { doc, document, summary: {
+    total: metrics.total, orders: metrics.orders, units: metrics.units, average: metrics.average,
+    openingCash, expensesTotal, deliveryTotal, saving, tomorrowCash,
+    deductionTotal: discountSummary.total, available,
+    manualChargesTotal: metrics.manualChargesTotal, saleDiscountTotal: metrics.saleDiscountTotal,
+    byPayment: metrics.byPayment
+  } };
 }
 
 function renderSettings() {

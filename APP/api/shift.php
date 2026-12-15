@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/db.php';
+require_once __DIR__ . '/closure_notifications.php';
+require_once __DIR__ . '/staff_access.php';
 
 try {
     $pdo = db();
@@ -17,31 +19,43 @@ try {
 
     if ($method === 'POST' && $action === 'open') {
         $input = json_input();
+        $actor = staff_actor($pdo);
         $shift = [
             'open' => true,
             'openingCash' => (int) ($input['openingCash'] ?? 0),
             'openedAt' => date('c'),
             'lastClosedAt' => $input['lastClosedAt'] ?? null,
+            'openedBy' => $actor,
         ];
         setting_set($pdo, 'shift_state', $shift);
+        staff_log($pdo, $actor, 'shift.opened', 'shift', date('Y-m-d'), ['openingCash' => $shift['openingCash']]);
         send_json($shift);
     }
 
     if ($method === 'POST' && $action === 'close') {
         $input = json_input();
+        $actor = staff_actor($pdo);
+        $input['document'] = closure_validate_document($input);
         $orders = $input['orders'] ?? [];
         $total = array_reduce($orders, fn($sum, $order) => $sum + (int) ($order['total'] ?? 0), 0);
         $pdo->beginTransaction();
         try {
+            $lock = $pdo->query("SELECT payload_json FROM app_settings WHERE setting_key = 'shift_state' FOR UPDATE");
+            $currentShift = json_decode($lock->fetchColumn() ?: '{}', true);
+            if (empty($currentShift['open'])) throw new RuntimeException('El turno ya está cerrado. Actualiza la página.');
             $stmt = $pdo->prepare(
-                'INSERT INTO daily_closures (closed_at, report_json, total, tomorrow_cash)
-                 VALUES (NOW(), :report_json, :total, :tomorrow_cash)'
+                'INSERT INTO daily_closures (closed_at, report_json, total, tomorrow_cash, closed_by_user_id)
+                 VALUES (NOW(), :report_json, :total, :tomorrow_cash, :closed_by_user_id)'
             );
             $stmt->execute([
                 ':report_json' => json_encode($input, JSON_UNESCAPED_UNICODE),
                 ':total' => $total,
                 ':tomorrow_cash' => (int) ($input['tomorrowCash'] ?? 0),
+                ':closed_by_user_id' => $actor['id'] ?? null,
             ]);
+
+            $closureId = (int)$pdo->lastInsertId();
+            closure_enqueue($pdo, $closureId, $input, $total);
 
             $orderIds = array_values(array_filter(array_map(fn($order) => $order['id'] ?? '', $orders)));
             if ($orderIds) {
@@ -58,7 +72,9 @@ try {
                 'openingCash' => (int) ($input['tomorrowCash'] ?? 0),
                 'openedAt' => null,
                 'lastClosedAt' => date('c'),
+                'closedBy' => $actor,
             ]);
+            staff_log($pdo, $actor, 'shift.closed', 'daily_closure', (string) $closureId, ['total' => $total]);
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) {
@@ -66,7 +82,7 @@ try {
             }
             throw $error;
         }
-        send_json(['ok' => true]);
+        send_json(['ok' => true, 'closureId' => $closureId, 'notification' => 'queued']);
     }
 
     send_json(['error' => 'Metodo no permitido'], 405);
